@@ -532,6 +532,8 @@ footer ul{align-items:center}footer .soc{display:grid;place-items:center;width:3
 <script>
 (function(){
 const WA='4917630512369', MAIL='kontakt@glanzkurier.de';
+/* Google-Sheets-Auftragstabelle: Web-App-URL aus Apps Script hier eintragen (leer = aus) */
+const SHEET_URL='';
 const WA_DEFAULT='Hallo GlanzKurier, ich interessiere mich für eine Fahrzeugaufbereitung. Können Sie mir einen Termin vorschlagen?';
 const off=p=>Math.floor(p*0.7);
 const CLASSES=[{id:'klein',name:'Kleinwagen',add:0},{id:'limo',name:'Limousine / Kombi',add:20},{id:'suv',name:'SUV / großer Kombi',add:40},{id:'van',name:'Van / 7-Sitzer',add:60}];
@@ -701,8 +703,19 @@ function message(){
   $('#f-msg').value.trim()?'Nachricht: '+$('#f-msg').value.trim():'',
   S.via==='wa'?'\n(Fotos vom Innenraum hänge ich gern hier an.)':''].join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
-$('#sendWa').onclick=e=>{if(!valid()){e.preventDefault();return}S.via='wa';e.currentTarget.href=waLink(message());setTimeout(()=>{S.done=true;renderSteps()},50)};
-$('#sendMail').onclick=e=>{if(!valid()){e.preventDefault();return}S.via='mail';e.currentTarget.href='mailto:'+MAIL+'?subject='+encodeURIComponent('Terminanfrage '+REQNO)+'&body='+encodeURIComponent(message());setTimeout(()=>{S.done=true;renderSteps()},50)};
+function logToSheet(){
+  if(!SHEET_URL||S.logged)return;S.logged=true;
+  try{const c=BCLASSES.find(x=>x.id===S.cls),p=BPKGS.find(x=>x.id===S.pkg),t=total(),ort=$('#f-ort').value.trim(),d=S.date;
+  const data={nr:REQNO,datum:d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'',slot:S.slot,
+    name:$('#f-name').value.trim(),tel:$('#f-tel').value.trim(),mail:$('#f-mail').value.trim(),ort,imGebiet:ort?(areaHit(ort)?'Ja':'Prüfen'):'',
+    kunde:S.type,anzahl:S.type!=='Privat'?($('#f-count').value||1):1,klasse:c.name,modell:$('#f-model').value.trim(),material:S.mat,
+    zustand:[...S.cond].map(id=>CONDS.find(x=>x.id===id).name).join(', '),paket:p.name,
+    extras:[...S.extras].map(id=>EXTRAS.find(e=>e.id===id).name).join(', '),preis:t.known?t.now:'',preisOffen:(!t.known||t.req)?'Ja':'',
+    vorOrt:REQS.filter(r=>!S.req.has(r.id)).map(r=>r.name).join(', '),nachricht:$('#f-msg').value.trim(),via:S.via==='wa'?'WhatsApp':'E-Mail',text:message()};
+  fetch(SHEET_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data)}).catch(()=>{});}catch(err){}
+}
+$('#sendWa').onclick=e=>{if(!valid()){e.preventDefault();return}S.via='wa';e.currentTarget.href=waLink(message());logToSheet();setTimeout(()=>{S.done=true;renderSteps()},50)};
+$('#sendMail').onclick=e=>{if(!valid()){e.preventDefault();return}S.via='mail';logToSheet();e.currentTarget.href='mailto:'+MAIL+'?subject='+encodeURIComponent('Terminanfrage '+REQNO)+'&body='+encodeURIComponent(message());setTimeout(()=>{S.done=true;renderSteps()},50)};
 $('#restart').onclick=()=>{S.done=false;S.step=0;renderSteps()};
 document.querySelectorAll('[data-type]').forEach(a=>a.addEventListener('click',()=>{S.type=a.dataset.type;S.step=0;renderAll()}));
 
